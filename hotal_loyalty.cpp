@@ -1,5 +1,8 @@
+
 #include <iostream>
 #include <string>
+#include <fstream>
+#include <stdexcept>
 using namespace std;
 
 class Member
@@ -22,17 +25,14 @@ public:
         points = 0;
     }
 
-    
     void registerMember(int i, string n, int p)
     {
         id = i;
         name = n;
         points = p;
-
         totalIssued += p;
     }
 
-    
     string getTier() const
     {
         if (points >= platinumLimit)
@@ -42,9 +42,8 @@ public:
         else if (points >= silverLimit)
             return "Silver";
         else
-            return "Basic";
+            return "Bronze";
     }
-
 
     Member& operator+=(int p)
     {
@@ -60,18 +59,16 @@ public:
         return *this;
     }
 
-    
     Member& operator-=(int p)
     {
         if (p <= 0)
-            cout << "Enter positive points!\n";
-        else if (p > points)
-            cout << "Not Enough Points!\n";
-        else
-        {
-            points -= p;
-            cout << "Points Redeemed Successfully!\n";
-        }
+            throw invalid_argument("Enter positive points!");
+
+        if (p > points)
+            throw runtime_error("Not Enough Points!");
+
+        points -= p;
+        cout << "Points Redeemed Successfully!\n";
 
         return *this;
     }
@@ -93,17 +90,105 @@ public:
 
 int Member::totalIssued = 0;
 
+void saveData(Member members[], int count)
+{
+    ofstream file("./members.txt");
+
+    if (!file.is_open())
+    {
+        cout << "File Not Created!\n";
+        return;
+    }
+
+    file << count << " " << Member::totalIssued << endl;
+
+    for (int i = 0; i < count; i++)
+    {
+        file << members[i].id << " "
+             << members[i].name << " "
+             << members[i].points << endl;
+    }
+
+    file.close();
+
+    cout << "Data Saved Successfully!\n";
+}
+
+
+
+bool loadData(Member members[], int &count)
+{
+    ifstream file("./members.txt");
+
+    if (!file.is_open())
+        return false;
+
+    int savedTotal;
+
+    if (!(file >> count >> savedTotal))
+    {
+        file.close();
+        count = 0;
+        return false;
+    }
+
+    if (count < 0 || count > 50)
+    {
+        file.close();
+        count = 0;
+        return false;
+    }
+
+    for (int i = 0; i < count; i++)
+    {
+        int id, points;
+        string name;
+
+        if (!(file >> id >> name >> points))
+        {
+            file.close();
+            count = 0;
+            return false;
+        }
+
+        members[i].registerMember(id, name, points);
+    }
+
+    Member::totalIssued = savedTotal;
+
+    file.close();
+    return true;
+}
+
 
 int main()
 {
-    Member members[10];
-    int count = 5;
+    Member members[50];
+    int count = 0;
 
-    members[0].registerMember(1, "Rahul", 150);
-    members[1].registerMember(2, "Aman", 650);
-    members[2].registerMember(3, "Priya", 1200);
-    members[3].registerMember(4, "Karan", 80);
-    members[4].registerMember(5, "Neha", 450);
+    
+    if (!loadData(members, count))
+    {
+        cout << "Loading Sample Data...\n";
+
+    
+        members[0].registerMember(1, "Rahul", 150);
+        members[1].registerMember(2, "Aman", 650);
+        members[2].registerMember(3, "Priya", 1200);
+        members[3].registerMember(4, "Karan", 80);
+        members[4].registerMember(5, "Neha", 450);
+        members[5].registerMember(6, "Rohit", 2500);
+        members[6].registerMember(7, "Simran", 900);
+        members[7].registerMember(8, "Vikas", 3500);
+
+        count = 8;
+
+        saveData(members, count);
+    }
+    else
+    {
+        cout << "Previous Data Loaded Successfully!\n";
+    }
 
     int choice, id, p;
 
@@ -127,10 +212,9 @@ int main()
 
         switch (choice)
         {
-            
             case 1:
             {
-                if (count == 10)
+                if (count == 50)
                 {
                     cout << "Member Limit Full!\n";
                     break;
@@ -150,17 +234,15 @@ int main()
                     break;
                 }
 
-                members[count].registerMember(
-                    count + 1, name, p
-                );
-
+                members[count].registerMember(count + 1, name, p);
                 count++;
+
+                saveData(members, count);
 
                 cout << "Customer Registered Successfully!\n";
                 break;
             }
 
-           
             case 2:
                 cout << "Enter Member ID: ";
                 cin >> id;
@@ -175,9 +257,10 @@ int main()
                 cin >> p;
 
                 members[id - 1] += p;
+
+                saveData(members, count);
                 break;
 
-            
             case 3:
                 cout << "Enter Member ID: ";
                 cin >> id;
@@ -191,18 +274,27 @@ int main()
                 cout << "Enter Points to Redeem: ";
                 cin >> p;
 
-                members[id - 1] -= p;
+                try
+                {
+                    members[id - 1] -= p;
+                    saveData(members, count);
+                }
+                catch (const exception& e)
+                {
+                    cout << "Error: " << e.what() << endl;
+                }
+
                 break;
+
             case 4:
                 for (int i = 0; i < count; i++)
                     members[i].display();
 
                 break;
 
-           
             case 5:
             {
-                int rank[10];
+                int rank[50];
 
                 for (int i = 0; i < count; i++)
                     rank[i] = i;
@@ -232,7 +324,6 @@ int main()
                 break;
             }
 
-            
             case 6:
             {
                 int a, b;
@@ -264,13 +355,11 @@ int main()
                 break;
             }
 
-            
             case 7:
                 cout << "Total Issued Points: "
                      << Member::totalIssued << endl;
                 break;
 
-            
             case 8:
                 cout << "Enter Member ID: ";
                 cin >> id;
@@ -282,7 +371,6 @@ int main()
 
                 break;
 
-            
             case 9:
             {
                 string searchName;
@@ -307,6 +395,8 @@ int main()
             }
 
             case 10:
+                saveData(members, count);
+                cout << "Data Saved Successfully!\n";
                 cout << "Thank You For Using Hotel Manager!\n";
                 break;
 
